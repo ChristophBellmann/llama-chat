@@ -27,6 +27,23 @@ class PowerTests(unittest.TestCase):
         handler.server.models.start.assert_not_called()
         handler.server.benchmark.start.assert_not_called()
 
+    def test_trainer_blocks_starting_orpheus_but_not_switching_it_off(self):
+        handler=object.__new__(workstation_power.Handler)
+        handler.server=Mock(ha_host="127.0.0.1",token="test-token")
+        handler.server.sleep_lock=threading.Lock()
+        handler.server.models.set_voice.return_value=(200,{"voice":"keine"})
+        handler.client_address=("127.0.0.1",123)
+        handler.reply=Mock()
+        handler.path="/voice"
+        with patch.object(workstation_power,"trainer_active",return_value=True):
+            for voice,status in (("orpheus",409),("keine",200)):
+                body=('{"voice":"%s"}'%voice).encode()
+                handler.headers={"Authorization":"Bearer test-token","Content-Length":str(len(body))}
+                handler.rfile=io.BytesIO(body)
+                handler.do_POST()
+                self.assertEqual(handler.reply.call_args.args[0],status)
+        handler.server.models.set_voice.assert_called_once_with("keine")
+
     def test_trainer_lock_protects_idle_gpu_phases_and_stale_metadata_does_not(self):
         with tempfile.TemporaryDirectory() as folder:
             path=Path(folder)/'gpu.lock'

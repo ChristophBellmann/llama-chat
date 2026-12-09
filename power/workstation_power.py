@@ -164,6 +164,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except (ValueError, AttributeError):
                 self.reply(400, {"error": "Ungültige Stimmwahl"})
                 return
+            # „keine“ gibt VRAM frei und bleibt erlaubt; Orpheus starten nicht,
+            # solange ein Wakeword-Training die GPU braucht.
+            if voice != "keine" and trainer_active():
+                self.reply(409, {"error": "Wakeword-Training läuft; Orpheus danach wieder zulassen"})
+                return
             with self.server.sleep_lock:
                 status, payload = self.server.models.set_voice(voice)
             self.reply(status, payload)
